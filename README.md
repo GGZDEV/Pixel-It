@@ -76,3 +76,18 @@ title: Mes combles
 ```
 
 `ha-test.html` (http://localhost:5190/ha-test.html) montre la carte publiée avec un faux Home Assistant.
+
+## Production (Docker) — https://pixelit.ggz.ovh
+
+- `Dockerfile` construit l'interface (`npm run build`) puis la sert avec `vite preview`, qui héberge
+  aussi l'API `/api` (plans, réglages, publication de la carte Home Assistant).
+- `compose.yaml` publie le port **3200** sur `192.168.1.236` (redémarrage automatique, 512 Mo,
+  journaux limités à 3 × 10 Mo). `deploy/application.json` est la recette Deployer (projet `pixel-it`).
+- **Données persistantes** : volume nommé `pixel-data` monté sur `/data` (`PIXEL_DATA_DIR`) :
+  `plans/` (+ `.bak`), `config.json`, `ha-export/`. Au premier démarrage, le script
+  `docker-entrypoint.sh` y copie les plans d'exemple du dépôt si le dossier est vide.
+- **Secrets** : l'application n'en utilise aucun côté serveur. Le jeton Home Assistant reste dans le
+  navigateur (localStorage) ; rien n'est stocké dans le dépôt ni dans l'image.
+- L'application n'a pas d'authentification propre : quiconque atteint l'URL peut lire/modifier les plans.
+
+Test local : `PIXEL_PORT=3299 docker-compose -p essai up -d --build`, puis `down -v`.
