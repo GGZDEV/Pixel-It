@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Test carte Pixel Plan</title>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet" />
+    <style>
+      body { margin: 0; padding: 24px; background: #111318; color: #e1e1e1; font-family: system-ui, sans-serif; }
+      .dash { max-width: 720px; margin: auto; }
+      .bar { margin: 12px 0; display: flex; gap: 8px; flex-wrap: wrap; }
+      button { background: #2a2d36; color: #fff; border: 1px solid #444; padding: 6px 10px; border-radius: 6px; cursor: pointer; }
+      ha-card { display: block; border-radius: 12px; }
+    </style>
+  </head>
+  <body>
+    <div class="dash">
+      <h2>Aperçu de la carte (Home Assistant simulé)</h2>
+      <p>Cette page charge la carte publiée (<code>ha-export/pixel-plan/</code>) avec un faux <code>hass</code>. Clique dans la 3D ou sur les boutons.</p>
+      <div class="bar" id="bar"></div>
+      <div id="slot"></div>
+    </div>
+    <script type="module">
+      await import('/ha-export/pixel-plan/pixel-plan-card.js?v=' + Date.now());
+      const plan = new URLSearchParams(location.search).get('plan') || 'mes-combles';
+      const res = await fetch(`/ha-export/pixel-plan/${plan}.json`);
+      const p = await res.json();
+      const entities = [...(p.items || []), ...(p.openings || []), ...(p.walls || [])].filter(e => e.ha?.entity).map(e => e.ha.entity);
+      const states = {};
+      for (const id of entities) {
+        const d = id.split('.')[0];
+        states[id] = { entity_id: id, state: d === 'sensor' ? '21.5' : 'off', attributes: { friendly_name: id.split('.')[1].replace(/_/g, ' '), unit_of_measurement: d === 'sensor' ? '°C' : undefined, brightness: 200, rgb_color: [255, 190, 110] } };
+      }
+      const card = document.createElement('pixel-plan-card');
+      card.setConfig({ plan: `/ha-export/pixel-plan/${plan}.json`, height: 460, title: p.name });
+      const push = () => { card.hass = { states: { ...states }, callService } };
+      async function callService(domain, service, data) {
+        const s = states[data.entity_id]; if (!s) return;
+        const flip = { on: 'off', off: 'on' };
+        states[data.entity_id] = { ...s, state: service === 'turn_on' ? 'on' : service === 'turn_off' ? 'off' : flip[s.state] ?? s.state };
+        push(); log(`${domain}.${service} → ${data.entity_id}`);
+      }
+      card.addEventListener('hass-more-info', e => log(`fiche : ${e.detail.entityId}`));
+      const log = t => { const b = document.getElementById('bar'); const s = document.createElement('span'); s.textContent = t; s.style.opacity = .7; b.append(s); setTimeout(() => s.remove(), 4000); };
+      document.getElementById('slot').append(card);
+      push();
+      for (const id of entities) {
+        const b = document.createElement('button'); b.textContent = `bascule ${id}`;
+        b.onclick = () => { const s = states[id]; if (id.startsWith('sensor.')) states[id] = { ...s, state: String((Math.random() * 6 + 18).toFixed(1)) }; else callService('homeassistant', 'toggle', { entity_id: id }); push(); };
+        document.getElementById('bar').append(b);
+      }
+    </script>
+  </body>
+</html>

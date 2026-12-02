@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Pixel Plan</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="logo">PIXEL<span>PLAN</span></div>
+      <div class="group modes">
+        <button class="btn active" id="mode-edit">✏ Édition</button>
+        <button class="btn" id="mode-live">⚡ Interactif</button>
+      </div>
+      <div class="group">
+        <button class="btn" id="btn-new" title="Créer une pièce de zéro">Nouvelle pièce</button>
+        <button class="btn" id="btn-example">Mes combles</button>
+        <button class="btn" id="btn-open">Ouvrir</button>
+        <button class="btn" id="btn-save" title="Ctrl+S">Enregistrer</button>
+        <input type="file" id="file" accept=".json,application/json" hidden />
+        <input type="file" id="model-file" accept=".glb,.gltf,.obj" multiple hidden />
+        <input type="file" id="bg-file" accept="image/*" hidden />
+      </div>
+      <div class="group">
+        <button class="btn" id="btn-undo" title="Ctrl+Z">↶ Annuler</button>
+        <button class="btn" id="btn-redo" title="Ctrl+Y">↷ Rétablir</button>
+      </div>
+      <div class="group">
+        <button class="btn" data-layout="plan">2D</button>
+        <button class="btn active" data-layout="split">2D + 3D</button>
+        <button class="btn" data-layout="3d">3D</button>
+      </div>
+      <div id="save-state" class="save-state"></div>
+      <div id="coords" class="coords"></div>
+    </header>
+
+    <div class="app">
+      <aside class="tools">
+        <div class="seg" id="edit-modes">
+          <button data-edit="structure" title="Murs, sols, plafonds, rampants, fenêtres (touche 1)">🧱 Structure</button>
+          <button data-edit="meubles" title="Placer et déplacer les meubles (touche 2)">🛋 Meubles</button>
+        </div>
+        <div class="for-structure">
+        <h3>Structure</h3>
+        <button class="tool" data-tool="select" title="V"><span class="ico">⬉</span>Sélection</button>
+        <button class="tool" data-tool="wall" title="M"><span class="ico">▬</span>Mur</button>
+        <button class="tool" data-tool="slope" title="P"><span class="ico">◿</span>Rampant</button>
+        <button class="tool" data-tool="flat" title="F"><span class="ico">▭</span>Plafond plat</button>
+        <button class="tool" data-tool="poly"><span class="ico">⬠</span>Plafond libre</button>
+        <button class="tool" data-tool="window"><span class="ico">⊞</span>Fenêtre</button>
+        <button class="tool" data-tool="arch"><span class="ico">◠</span>Fenêtre cintrée</button>
+        <button class="tool" data-tool="door"><span class="ico">⊓</span>Porte</button>
+        <button class="tool" data-tool="niche"><span class="ico">▯</span>Passage</button>
+        <p class="help">Les meubles sont estompés et verrouillés dans ce mode : tu ne peux plus les attraper par erreur.</p>
+        </div>
+        <div class="for-meubles">
+        <h3>Meubles</h3>
+        <input id="catalog-search" class="search" type="search" placeholder="Chercher un meuble…" />
+        <div id="catalog" class="catalog"></div>
+        </div>
+      </aside>
+
+      <main id="main" class="main" data-layout="split">
+        <section class="pane pane-plan">
+          <canvas id="plan"></canvas>
+          <div class="pane-bar">
+            <button class="btn small" id="btn-fit">Recentrer</button>
+          </div>
+        </section>
+        <section class="pane pane-3d">
+          <div id="view3d" class="view3d"></div>
+          <div class="pane-bar">
+            <select id="wall-mode" class="btn small" title="Affichage des murs">
+              <option value="coupe">Murs : coupe auto</option>
+              <option value="tous">Murs : tous</option>
+              <option value="bas">Murs : bas</option>
+            </select>
+            <button class="btn small" id="btn-frame">Recentrer</button>
+            <button class="btn small" id="btn-iso">Iso</button>
+            <button class="btn small" id="btn-walk">Visite</button>
+            <button class="btn small" id="btn-shot">Capture</button>
+          </div>
+          <div class="cam-hint">Molette : zoom vers la souris · Clic droit : glisser · Double-clic : centrer ici</div>
+          <div id="walk-hint" class="walk-hint" hidden>ZQSD / flèches pour marcher · glisser pour regarder</div>
+        </section>
+      </main>
+
+      <aside id="live-aside" class="tools live-aside"></aside>
+      <aside id="panel" class="panel"></aside>
+    </div>
+
+    <dialog id="open-dialog" class="dialog">
+      <h3>Ouvrir un plan</h3>
+      <p class="help">Plans enregistrés dans le dossier <b>pixel-planner/plans/</b> :</p>
+      <div id="open-list" class="list"></div>
+      <div class="actions">
+        <button class="btn" id="open-file">Depuis un fichier .json…</button>
+        <button class="btn" id="open-saveas">Enregistrer sous…</button>
+        <button class="btn" id="open-download">Télécharger une copie</button>
+        <button class="btn" id="open-close">Fermer</button>
+      </div>
+    </dialog>
+
+    <div id="toast" class="toast" hidden></div>
+
+    <dialog id="room-dialog" class="dialog">
+      <form id="room-form">
+        <h3>Nouvelle pièce</h3>
+        <label class="row"><span>Type</span>
+          <select name="type">
+            <option value="combles2">Combles, 2 rampants</option>
+            <option value="combles1">Combles, 1 rampant</option>
+            <option value="rect">Pièce droite (plafond plat)</option>
+          </select>
+        </label>
+        <label class="row"><span>Longueur (m)</span><input name="roomLength" type="number" step="0.01" value="7" /></label>
+        <label class="row"><span>Largeur (m)</span><input name="width" type="number" step="0.01" value="4" /></label>
+        <label class="row"><span>Hauteur sous plafond (m)</span><input name="ceiling" type="number" step="0.01" value="2.5" /></label>
+        <label class="row" data-for="combles2 combles1"><span>Muret côté A (m)</span><input name="kneeA" type="number" step="0.01" value="0.95" /></label>
+        <label class="row" data-for="combles2"><span>Muret côté B (m)</span><input name="kneeB" type="number" step="0.01" value="0.95" /></label>
+        <label class="row" data-for="combles2"><span>Largeur plafond plat (m)</span><input name="flat" type="number" step="0.01" value="1.2" /></label>
+        <label class="row" data-for="combles2 combles1"><span>Faîtage</span>
+          <select name="ridge"><option value="x">Horizontal sur le plan</option><option value="y">Vertical sur le plan</option></select>
+        </label>
+        <label class="row"><span>Remplacer le plan actuel</span><input name="replace" type="checkbox" checked /></label>
+        <p class="help">Les murs sont créés en mode auto : leur haut suit les rampants. Tout reste modifiable ensuite. Pour décalquer un plan existant : « Plan de fond » dans le panneau de droite (sans rien sélectionner), ou glisse une image sur la page.</p>
+        <div class="actions">
+          <button type="submit" class="btn active">Créer</button>
+          <button type="button" class="btn" id="room-cancel">Annuler</button>
+        </div>
+      </form>
+    </dialog>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
