@@ -1,0 +1,19 @@
+services:
+  pixel-it:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "192.168.1.236:${PIXEL_PORT:-3200}:5190"
+    environment:
+      PIXEL_DATA_DIR: /data
+    volumes:
+      - pixel-data:/data
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  pixel-data:

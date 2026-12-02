@@ -8,12 +8,14 @@ import { fileURLToPath } from 'node:url';
 // and "Publier vers Home Assistant" builds the Lovelace card and copies it with the plan
 // into <Home Assistant www>/pixel-plan/.
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
-const PLANS = path.join(ROOT, 'plans');
-const CONFIG = path.join(ROOT, 'config.json');
+// In Docker, PIXEL_DATA_DIR points to a persistent volume (plans/, config.json, ha-export/).
+const DATA = process.env.PIXEL_DATA_DIR ? path.resolve(process.env.PIXEL_DATA_DIR) : ROOT;
+const PLANS = path.join(DATA, 'plans');
+const CONFIG = path.join(DATA, 'config.json');
 const slug = s => String(s || 'plan').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'plan';
 
 function readConfig() {
-  try { return JSON.parse(fs.readFileSync(CONFIG, 'utf8')); } catch { return { haWww: path.join(ROOT, 'ha-export') }; }
+  try { return JSON.parse(fs.readFileSync(CONFIG, 'utf8')); } catch { return { haWww: path.join(DATA, 'ha-export') }; }
 }
 function body(req) {
   return new Promise((resolve, reject) => {
@@ -69,7 +71,7 @@ function api(req, res, next) {
     if (parts[0] === 'publish' && req.method === 'POST') {
       const { plan, file } = await body(req);
       const cfg = readConfig();
-      const out = path.join(cfg.haWww || path.join(ROOT, 'ha-export'), 'pixel-plan');
+      const out = path.join(cfg.haWww || path.join(DATA, 'ha-export'), 'pixel-plan');
       execSync('npx vite build --config vite.card.config.js', { cwd: ROOT, stdio: 'pipe' });
       fs.mkdirSync(out, { recursive: true });
       fs.copyFileSync(path.join(ROOT, 'dist-card', 'pixel-plan-card.js'), path.join(out, 'pixel-plan-card.js'));
@@ -83,6 +85,8 @@ function api(req, res, next) {
 
 export default defineConfig({
   server: { port: 5190 },
+  // Production (Docker): `vite preview` behind the reverse proxy of pixelit.ggz.ovh.
+  preview: { port: 5190, allowedHosts: ['pixelit.ggz.ovh', 'localhost'] },
   plugins: [{
     name: 'pixel-plan-store',
     configureServer(server) { server.middlewares.use(api); },

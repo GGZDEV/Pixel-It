@@ -1,0 +1,16 @@
+node_modules
+dist
+dist-card
+ha-export
+config.json
+plans/*.bak
+.tmp
+.git
+.gitignore
+*.bat
+deploy
+compose.yaml
+Dockerfile
+.dockerignore
+.DS_Store
+Thumbs.db

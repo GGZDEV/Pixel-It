@@ -1,0 +1,6 @@
+{
+  "compose": "compose.yaml",
+  "healthUrl": "http://192.168.1.236:3200/",
+  "expect": "Pixel Plan",
+  "upstream": "http://192.168.1.236:3200"
+}
